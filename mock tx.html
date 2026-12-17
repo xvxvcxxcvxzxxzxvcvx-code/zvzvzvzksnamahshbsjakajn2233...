@@ -1,0 +1,246 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wallet Simulator</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#090b10;color:#fff;
+ font-family:Arial,sans-serif;padding:22px;
+}
+header{display:flex;justify-content:space-between;align-items:center}
+h2{font-size:21px}
+button,select,input{
+ background:#191e29;color:white;border:1px solid #303747;
+ border-radius:11px;padding:12px;font-size:14px;
+}
+button{cursor:pointer}
+.connect{background:#7860ed;border:0;font-weight:bold}
+.card{
+ background:#141923;border:1px solid #252d3b;
+ border-radius:18px;padding:20px;margin-top:20px;
+}
+.muted{color:#8c96a8;font-size:13px}
+.balance{font-size:34px;font-weight:bold;margin:12px 0}
+.asset{
+ display:flex;align-items:center;justify-content:space-between;
+ padding:15px 0;border-bottom:1px solid #252d3b;
+}
+.asset:last-child{border:0}
+.coin{display:flex;align-items:center;gap:12px}
+.symbol{
+ width:39px;height:39px;border-radius:50%;
+ background:#252d40;display:grid;place-items:center;
+ font-weight:bold;
+}
+.asset small{display:block;color:#8993a5;margin-top:4px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}
+.actions button{flex:1}
+input,select{width:100%;margin:6px 0 12px}
+.primary{background:#7860ed;border:0}
+.danger{background:#34202a}
+#transactions{font-size:13px}
+.notice{
+ background:#292315;color:#f2d28a;
+ padding:12px;border-radius:10px;font-size:12px;
+ margin-top:15px;line-height:1.5
+}
+</style>
+</head>
+<body>
+
+<header>
+ <h2>Wallet Simulator</h2>
+ <button class="connect" onclick="connectWallet()">Connect Phantom</button>
+</header>
+
+<div class="muted" id="wallet">Not connected</div>
+
+<div class="notice">
+ SIMULATION MODE — All balances and transactions are fictional.
+ This application does not send cryptocurrency or modify blockchain balances.
+</div>
+
+<div class="card">
+ <div class="muted">Total simulated portfolio</div>
+ <div class="balance" id="total">$0.00</div>
+ <div class="muted">Simulated USD value</div>
+</div>
+
+<div class="card">
+ <h3>Your assets</h3>
+ <div id="assets"></div>
+ <button class="primary" style="width:100%;margin-top:15px"
+ onclick="showAdd()">+ Add asset</button>
+</div>
+
+<div class="card" id="addBox" style="display:none">
+ <h3>Add simulated asset</h3>
+
+ <label class="muted">Cryptocurrency</label>
+ <select id="coin">
+  <option value="BTC">Bitcoin (BTC)</option>
+  <option value="ETH">Ethereum (ETH)</option>
+  <option value="USDT">Tether (USDT)</option>
+  <option value="USDC">USD Coin (USDC)</option>
+  <option value="SOL">Solana (SOL)</option>
+  <option value="BNB">BNB</option>
+  <option value="XRP">XRP</option>
+  <option value="LTC">Litecoin (LTC)</option>
+  <option value="DOGE">Dogecoin (DOGE)</option>
+ </select>
+
+ <label class="muted">Simulated quantity</label>
+ <input id="amount" type="number" placeholder="100" step="any">
+
+ <label class="muted">Reference price in USD</label>
+ <input id="price" type="number" placeholder="1" step="any">
+
+ <button class="primary" style="width:100%" onclick="addAsset()">Add to portfolio</button>
+</div>
+
+<div class="card">
+ <h3>Simulated transactions</h3>
+ <div id="transactions" class="muted">No transactions yet.</div>
+</div>
+
+<script>
+const defaults = {
+ BTC:68000, ETH:2300, USDT:1, USDC:1,
+ SOL:145, BNB:620, XRP:2, LTC:85, DOGE:0.15
+};
+
+let state = JSON.parse(localStorage.getItem("wallet-sim-v1") || "null") || {
+ assets:{},
+ transactions:[]
+};
+
+function save(){
+ localStorage.setItem("wallet-sim-v1",JSON.stringify(state));
+}
+
+function money(n){
+ return "$"+Number(n).toLocaleString("en-US",{
+  minimumFractionDigits:2,maximumFractionDigits:2
+ });
+}
+
+function render(){
+ const assets=document.getElementById("assets");
+ assets.innerHTML="";
+ let total=0;
+
+ Object.entries(state.assets).forEach(([symbol,a])=>{
+  const value=a.amount*a.price;
+  total+=value;
+
+  const el=document.createElement("div");
+  el.className="asset";
+  el.innerHTML=`
+   <div class="coin">
+    <div class="symbol">${symbol.slice(0,3)}</div>
+    <div>
+     <strong>${symbol}</strong>
+     <small>${a.amount.toLocaleString()} ${symbol}</small>
+    </div>
+   </div>
+   <div style="text-align:right">
+    <strong>${money(value)}</strong>
+    <small>${money(a.price)} / unit</small>
+   </div>
+  `;
+  assets.appendChild(el);
+ });
+
+ document.getElementById("total").textContent=money(total);
+
+ const tx=document.getElementById("transactions");
+ tx.innerHTML="";
+
+ if(!state.transactions.length){
+  tx.textContent="No transactions yet.";
+ }else{
+  state.transactions.forEach(t=>{
+   const el=document.createElement("div");
+   el.style.padding="12px 0";
+   el.style.borderBottom="1px solid #252d3b";
+   el.textContent=
+    t.type+" · "+t.amount+" "+t.symbol+
+    " · "+new Date(t.date).toLocaleString()+
+    " · SIMULATED";
+   tx.appendChild(el);
+  });
+ }
+}
+
+function showAdd(){
+ document.getElementById("addBox").style.display="block";
+}
+
+document.getElementById("coin").onchange=e=>{
+ document.getElementById("price").value=defaults[e.target.value];
+};
+
+document.getElementById("price").value=defaults.BTC;
+
+function addAsset(){
+ const symbol=document.getElementById("coin").value;
+ const amount=Number(document.getElementById("amount").value);
+ const price=Number(document.getElementById("price").value);
+
+ if(!Number.isFinite(amount)||amount<=0||
+    !Number.isFinite(price)||price<0){
+  alert("Enter a valid quantity and price.");
+  return;
+ }
+
+ if(!state.assets[symbol]){
+  state.assets[symbol]={amount:0,price};
+ }
+
+ state.assets[symbol].amount+=amount;
+ state.assets[symbol].price=price;
+
+ state.transactions.unshift({
+  type:"Simulated deposit",
+  symbol,amount,date:Date.now()
+ });
+
+ save();
+ render();
+
+ document.getElementById("amount").value="";
+ document.getElementById("addBox").style.display="none";
+}
+
+async function connectWallet(){
+ const output=document.getElementById("wallet");
+
+ try{
+  if(window.phantom?.solana?.connect){
+   const result=await window.phantom.solana.connect();
+   output.textContent="Connected: "+result.publicKey.toString();
+   return;
+  }
+
+  if(window.phantom?.ethereum?.request){
+   const accounts=await window.phantom.ethereum.request({
+    method:"eth_requestAccounts"
+   });
+   output.textContent="Connected: "+accounts[0];
+   return;
+  }
+
+  output.textContent="Phantom provider not detected. Open this page in a compatible browser.";
+ }catch(e){
+  output.textContent="Connection cancelled or unavailable.";
+ }
+}
+
+render();
+</script>
+</body>
+</html>
